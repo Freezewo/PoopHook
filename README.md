@@ -1,0 +1,2 @@
+# PoopHook
+KILLSTREAK SCRIPT
