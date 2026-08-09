@@ -4167,7 +4167,10 @@ local SETTINGS = {
         Smoothness = 1,
         WallCheck = false,
         AimKey = Enum.UserInputType.MouseButton2,
-        FOVColor = Color3.fromRGB(255, 80, 80)
+        FOVColor = Color3.fromRGB(255, 80, 80),
+        Sticky = false,
+        Prediction = 0,
+        Priority = "Crosshair",
     },
     SilentAim = {
         Enabled = false,
@@ -4178,16 +4181,23 @@ local SETTINGS = {
         FillFOV = false,
         FOVFillTransparency = 0.2,
         WallCheck = false,
-        FOVColor = Color3.fromRGB(160, 80, 255)
+        FOVColor = Color3.fromRGB(160, 80, 255),
+        Sticky = false,
+        Prediction = 0,
+        Priority = "Crosshair",
+        HitChance = 100,
+        MaxDistance = 5000,
     },
     ESP = {
         Enabled = false,
         Boxes = true,
+        BoxStyle = "Full",
         Names = true,
         Distance = true,
         HealthBar = false,
         Tracers = false,
         Snaplines = false,
+        Weapon = false,
         MaxDistance = 1600,
         TeamCheck = false,
         EnemyColor = Color3.fromRGB(255, 80, 80),
@@ -4204,6 +4214,21 @@ local SETTINGS = {
     Skeleton = {
         Enabled = false,
         BoneColor = Color3.fromRGB(255, 255, 255),
+    },
+    HUD = {
+        Crosshair = false,
+        CrosshairSize = 6,
+        CrosshairGap = 3,
+        CrosshairThickness = 1,
+        CrosshairColor = Color3.fromRGB(255, 255, 255),
+        Watermark = true,
+        KeybindList = false,
+        OffscreenArrows = false,
+        ArrowSize = 12,
+        ArrowRadius = 120,
+        ArrowColor = Color3.fromRGB(255, 80, 80),
+        TargetIndicator = false,
+        TargetIndicatorColor = Color3.fromRGB(255, 255, 255),
     },
     Skin = {
         Weapon = "Compact",
@@ -4260,6 +4285,122 @@ if DrawingAvailable then
     SilentAimFOVFill.Filled = true
     SilentAimFOVFill.Transparency = 0.2
     SilentAimFOVFill.Visible = false
+end
+
+local CrosshairLines = {}
+local Watermark = {
+    Bg = nil,
+    Accent = nil,
+    Border = nil,
+    Brand = nil,
+    Info = nil,
+}
+local KeybindText = nil
+local TargetIndicatorDot = nil
+local OffscreenArrows = {}
+local MAX_OFFSCREEN_ARROWS = 16
+
+local function estimateTextWidth(drawingObj)
+    if not drawingObj then return 0 end
+    local ok, bounds = pcall(function()
+        return drawingObj.TextBounds
+    end)
+    if ok and typeof(bounds) == "Vector2" then
+        return bounds.X
+    end
+    local text = drawingObj.Text or ""
+    local size = drawingObj.Size or 13
+    return math.floor(#text * size * 0.62)
+end
+
+local function setWatermarkVisible(visible)
+    if Watermark.Bg then Watermark.Bg.Visible = visible end
+    if Watermark.Accent then Watermark.Accent.Visible = visible end
+    if Watermark.Border then Watermark.Border.Visible = visible end
+    if Watermark.Brand then Watermark.Brand.Visible = visible end
+    if Watermark.Info then Watermark.Info.Visible = visible end
+end
+
+if DrawingAvailable then
+    for i = 1, 4 do
+        local line = DrawingLibrary.new("Line")
+        line.Visible = false
+        line.Thickness = 1
+        line.Transparency = 1
+        line.Color = Color3.fromRGB(255, 255, 255)
+        CrosshairLines[i] = line
+    end
+
+    Watermark.Bg = DrawingLibrary.new("Square")
+    Watermark.Bg.Visible = false
+    Watermark.Bg.Filled = true
+    Watermark.Bg.Thickness = 0
+    Watermark.Bg.Color = Color3.fromRGB(18, 18, 22)
+    Watermark.Bg.Transparency = 0.18
+
+    Watermark.Accent = DrawingLibrary.new("Square")
+    Watermark.Accent.Visible = false
+    Watermark.Accent.Filled = true
+    Watermark.Accent.Thickness = 0
+    Watermark.Accent.Color = Library.Accent or Color3.fromRGB(160, 80, 255)
+    Watermark.Accent.Transparency = 0
+
+    Watermark.Border = DrawingLibrary.new("Square")
+    Watermark.Border.Visible = false
+    Watermark.Border.Filled = false
+    Watermark.Border.Thickness = 1
+    Watermark.Border.Color = Color3.fromRGB(42, 42, 50)
+    Watermark.Border.Transparency = 0.35
+
+    Watermark.Brand = DrawingLibrary.new("Text")
+    Watermark.Brand.Visible = false
+    Watermark.Brand.Size = 13
+    Watermark.Brand.Font = 2
+    Watermark.Brand.Outline = true
+    Watermark.Brand.OutlineColor = Color3.fromRGB(0, 0, 0)
+    Watermark.Brand.Color = Library.Accent or Color3.fromRGB(160, 80, 255)
+    Watermark.Brand.Center = false
+    Watermark.Brand.Text = "pookhook"
+
+    Watermark.Info = DrawingLibrary.new("Text")
+    Watermark.Info.Visible = false
+    Watermark.Info.Size = 13
+    Watermark.Info.Font = 2
+    Watermark.Info.Outline = true
+    Watermark.Info.OutlineColor = Color3.fromRGB(0, 0, 0)
+    Watermark.Info.Color = Color3.fromRGB(210, 210, 218)
+    Watermark.Info.Center = false
+
+    KeybindText = DrawingLibrary.new("Text")
+    KeybindText.Visible = false
+    KeybindText.Size = 13
+    KeybindText.Font = 2
+    KeybindText.Outline = true
+    KeybindText.OutlineColor = Color3.new(0, 0, 0)
+    KeybindText.Color = Color3.fromRGB(255, 255, 255)
+    KeybindText.Center = false
+
+    TargetIndicatorDot = DrawingLibrary.new("Circle")
+    TargetIndicatorDot.Visible = false
+    TargetIndicatorDot.Filled = false
+    TargetIndicatorDot.Thickness = 1.5
+    TargetIndicatorDot.Radius = 5
+    TargetIndicatorDot.Transparency = 1
+    TargetIndicatorDot.Color = Color3.fromRGB(255, 255, 255)
+
+    for i = 1, MAX_OFFSCREEN_ARROWS do
+        local ok, tri = pcall(function()
+            return DrawingLibrary.new("Triangle")
+        end)
+        if ok and tri then
+            tri.Visible = false
+            tri.Filled = true
+            tri.Thickness = 1
+            tri.Transparency = 1
+            tri.Color = Color3.fromRGB(255, 80, 80)
+            OffscreenArrows[i] = tri
+        end
+    end
 end
 
 local bone_links = {
@@ -4388,8 +4529,21 @@ local function getCustomPlayerObj(robloxPlayer)
     return nil
 end
 
+local function isFriendCharacter(character)
+    local player = Players:GetPlayerFromCharacter(character)
+    if not player then return false end
+    return table.find(Library.Friends, player) ~= nil
+end
+
+local function isPriorityCharacter(character)
+    local player = Players:GetPlayerFromCharacter(character)
+    if not player then return false end
+    return table.find(Library.Priorities, player) ~= nil
+end
+
 local function isEnemy(character, forceTeamCheck)
     if not character or character == LocalPlayer.Character then return false end
+    if isFriendCharacter(character) then return false end
 
     if _TeamClient and _TeamClient.areTeammates and _PlayerClient then
         local ok, areSame = pcall(function()
@@ -4422,6 +4576,7 @@ local function isEnemy(character, forceTeamCheck)
 
     local inTDM = isTDMMode()
     if not inTDM then return true end
+    if forceTeamCheck == false then return true end
     local player = Players:GetPlayerFromCharacter(character)
     if player then
         if LocalPlayer.Team == nil or player.Team == nil then return true end
@@ -4436,14 +4591,121 @@ end
 
 local function isTeammate(character)
     if not character or character == LocalPlayer.Character then return false end
+    if isFriendCharacter(character) then return true end
     if not isTDMMode() then return false end
     return not isEnemy(character, true)
 end
 
+local function isAimKeyDown(key)
+    if typeof(key) ~= "EnumItem" then return false end
+    if key.EnumType == Enum.UserInputType then
+        local ok, pressed = pcall(function()
+            return UserInputService:IsMouseButtonPressed(key)
+        end)
+        return ok and pressed or false
+    end
+    if key.EnumType == Enum.KeyCode then
+        local ok, pressed = pcall(function()
+            return UserInputService:IsKeyDown(key)
+        end)
+        return ok and pressed or false
+    end
+    return false
+end
 
+local function getPartVelocity(part)
+    if not part then return Vector3.new(0, 0, 0) end
+    local ok, vel = pcall(function()
+        return part.AssemblyLinearVelocity
+    end)
+    if ok and typeof(vel) == "Vector3" then return vel end
+    ok, vel = pcall(function()
+        return part.Velocity
+    end)
+    if ok and typeof(vel) == "Vector3" then return vel end
+    return Vector3.new(0, 0, 0)
+end
+
+local function getPredictedPosition(part, prediction)
+    if not part then return nil end
+    local amount = tonumber(prediction) or 0
+    if amount <= 0 then return part.Position end
+    return part.Position + getPartVelocity(part) * (amount * 0.012)
+end
+
+local TARGET_BONES = {
+    "Head",
+    "UpperTorso",
+    "LowerTorso",
+    "HumanoidRootPart",
+    "LeftUpperArm",
+    "RightUpperArm",
+}
+
+local function worldToViewport(camera, position)
+    local sp, onScreen
+    local ok = pcall(function()
+        sp, onScreen = camera.WorldToViewportPoint(camera, position)
+    end)
+    if ok and typeof(sp) == "Vector3" then
+        return true, sp, onScreen and true or false
+    end
+    ok = pcall(function()
+        sp, onScreen = camera:WorldToViewportPoint(position)
+    end)
+    return ok, sp, onScreen and true or false
+end
+
+local function resolveTargetPart(character, partName, camera, mousePos)
+    if partName == "Closest" then
+        local bestPart, bestDelta = nil, math.huge
+        for _, name in next, TARGET_BONES do
+            local part = character:FindFirstChild(name)
+            if part then
+                local ok, sp, onScreen = worldToViewport(camera, part.Position)
+                if ok and onScreen and typeof(sp) == "Vector3" then
+                    local delta = (Vector2.new(sp.X, sp.Y) - mousePos).Magnitude
+                    if delta < bestDelta then
+                        bestDelta = delta
+                        bestPart = part
+                    end
+                end
+            end
+        end
+        return bestPart
+            or character:FindFirstChild("Head")
+            or character:FindFirstChild("HumanoidRootPart")
+    end
+
+    return character:FindFirstChild(partName)
+        or character:FindFirstChild("Head")
+        or character:FindFirstChild("HumanoidRootPart")
+end
+
+local function getCharacterWeaponName(character)
+    if not character then return nil end
+    local attr = character:GetAttribute("Weapon") or character:GetAttribute("CurrentWeapon")
+    if type(attr) == "string" and attr ~= "" then return attr end
+
+    local tool = character:FindFirstChildOfClass("Tool")
+    if tool then return tool.Name end
+
+    for _, child in next, character:GetChildren() do
+        if child:IsA("Model") and SKIN_DATABASE.Weapons[child.Name] then
+            return child.Name
+        end
+    end
+    return nil
+end
 
 local silent_target = nil
 local silent_part = nil
+local stickyAimSlot = {}
+local stickySilentSlot = {}
+local silentHookStatus = "Not hooked"
+local fpsFrameCount = 0
+local fpsLastTime = tick()
+local currentFps = 0
 
 local function isVisible(targetPart, originPart, useWallCheck)
     if not useWallCheck then return true end
@@ -4460,36 +4722,82 @@ local function isVisible(targetPart, originPart, useWallCheck)
     return result == nil
 end
 
-local function getClosestTarget(configTable)
+local function isStickyTargetValid(character, configTable, camera, mousePos, myHead)
+    if not character or not character.Parent then return false end
+    local hum = character:FindFirstChildOfClass("Humanoid")
+    local hp = hum and hum.Health or character:GetAttribute("Health") or 100
+    if hp <= 0 then return false end
+    if not isEnemy(character, configTable.TeamCheck) then return false end
+
+    local part = resolveTargetPart(character, configTable.TargetPart, camera, mousePos)
+    if not part then return false end
+
+    local ok, sp, onScreen = worldToViewport(camera, part.Position)
+    if not ok or not onScreen or typeof(sp) ~= "Vector3" then return false end
+
+    local stickFov = (configTable.FOV or 120) * 1.35
+    local delta = (Vector2.new(sp.X, sp.Y) - mousePos).Magnitude
+    if delta > stickFov then return false end
+
+    local d3d = myHead and (part.Position - myHead.Position).Magnitude or 0
+    if configTable.MaxDistance and d3d > configTable.MaxDistance then return false end
+    if not isVisible(part, myHead, configTable.WallCheck) then return false end
+    return true, part
+end
+
+local function getClosestTarget(configTable, stickySlot)
     if not configTable or not configTable.Enabled then return nil, nil end
     local camera = Workspace.CurrentCamera
     if not camera then return nil, nil end
     local mousePos = UserInputService:GetMouseLocation()
     local myChar = LocalPlayer.Character
     local myHead = myChar and myChar:FindFirstChild("Head")
-    
+
+    if configTable.Sticky and stickySlot then
+        local stickyChar = stickySlot[1]
+        local okSticky, stickyPart = isStickyTargetValid(stickyChar, configTable, camera, mousePos, myHead)
+        if okSticky and stickyPart then
+            return stickyChar, stickyPart
+        end
+        stickySlot[1] = nil
+    end
+
     local best, bestPart = nil, nil
     local bestScore = math.huge
+    local priorityMode = configTable.Priority or "Crosshair"
 
     for _, character in next, getAllEntities() do
         if character ~= myChar then
             local hum = character:FindFirstChildOfClass("Humanoid")
             local hp = hum and hum.Health or character:GetAttribute("Health") or 100
+            local maxHp = hum and hum.MaxHealth or character:GetAttribute("MaxHealth") or 100
             if hp > 0 and isEnemy(character, configTable.TeamCheck) then
-                local partName = configTable.TargetPart
+                local partName = configTable.TargetPart or "Head"
                 local part = character:FindFirstChild(partName)
                     or character:FindFirstChild("Head")
                     or character:FindFirstChild("HumanoidRootPart")
-                
+                if partName == "Closest" then
+                    part = resolveTargetPart(character, partName, camera, mousePos)
+                end
                 if part then
-                    local ok, sp, onScreen = pcall(function() return camera.WorldToViewportPoint(camera, part.Position) end)
-                    if ok and onScreen then
+                    local ok, sp, onScreen = worldToViewport(camera, part.Position)
+                    if ok and onScreen and typeof(sp) == "Vector3" then
                         local delta = (Vector2.new(sp.X, sp.Y) - mousePos).Magnitude
-                        if delta <= configTable.FOV then
+                        if delta <= (configTable.FOV or 120) then
                             local d3d = myHead and (part.Position - myHead.Position).Magnitude or 0
                             if not configTable.MaxDistance or d3d <= configTable.MaxDistance then
                                 if isVisible(part, myHead, configTable.WallCheck) then
-                                    local score = delta + (d3d * 0.5) 
+                                    local score
+                                    if priorityMode == "Distance" then
+                                        score = d3d
+                                    elseif priorityMode == "Lowest HP" then
+                                        score = (hp / math.max(maxHp, 1)) * 1000 + delta * 0.05
+                                    else
+                                        score = delta + (d3d * 0.5)
+                                    end
+                                    if isPriorityCharacter(character) then
+                                        score = score * 0.35
+                                    end
                                     if score < bestScore then
                                         bestScore = score
                                         best = character
@@ -4503,14 +4811,25 @@ local function getClosestTarget(configTable)
             end
         end
     end
+
+    if configTable.Sticky and stickySlot and best then
+        stickySlot[1] = best
+    end
     return best, bestPart
 end
 
 local function hookSilentAim()
-    if not SpreadFunc then return false end
-    if type(hookfunction) ~= "function" then return false end
+    if not SpreadFunc then
+        silentHookStatus = "SpreadFunc missing"
+        return false
+    end
+    if type(hookfunction) ~= "function" then
+        silentHookStatus = "hookfunction missing"
+        return false
+    end
 
-    local oldSpread; oldSpread = hookfunction(SpreadFunc, function(...)
+    local oldSpread
+    oldSpread = hookfunction(SpreadFunc, function(...)
         if not SETTINGS.SilentAim.Enabled then
             return oldSpread(...)
         end
@@ -4529,9 +4848,12 @@ local function hookSilentAim()
         return dir
     end)
 
+    silentHookStatus = "Working"
     return true
 end
 hookSilentAim()
+
+local ACTIVE_VMS = {}
 
 local function hookNamecallForSkins()
     local oldNamecall
@@ -4542,6 +4864,7 @@ local function hookNamecallForSkins()
         if not checkcaller() and (method == "applyCosmetic" or method == "applyTextureToModel") then
             local model = args[1]
             if model and typeof(model) == "Instance" and model:IsA("Model") then
+                ACTIVE_VMS[model] = true
                 local vmName = model.Name
                 local weaponModel, skinName = nil, nil
                 if SKIN_DATABASE.Weapons[vmName] then
@@ -4633,8 +4956,6 @@ local function scApply(model, skinData)
     return count
 end
 
-local ACTIVE_VMS = {}
-
 local function scGetVMs()
     local out = {}
     for vm in next, ACTIVE_VMS do
@@ -4669,6 +4990,7 @@ do
             local origApplyTex = hookfunction(_applyTex, function(self, model, skinDataArg, ...)
                 local ok, err = pcall(origApplyTex, self, model, skinDataArg, ...)
                 if model and typeof(model) == "Instance" and model:IsA("Model") then
+                    ACTIVE_VMS[model] = true
                     local vmName = model.Name
                     local weaponModel, skinName = nil, nil
                     if SKIN_DATABASE.Weapons[vmName] then
@@ -4710,10 +5032,22 @@ local function createESPData(character)
         box.Visible = false; box.Thickness = 1; box.Transparency = 1; box.Filled = false
         data.Box = box
 
+        data.CornerLines = {}
+        for i = 1, 8 do
+            local line = DrawingLibrary.new("Line")
+            line.Visible = false; line.Thickness = 1; line.Transparency = 1
+            data.CornerLines[i] = line
+        end
+
         local label = DrawingLibrary.new("Text")
         label.Visible = false; label.Size = 14; label.Font = 2
         label.Center = true; label.Outline = true; label.OutlineColor = Color3.new(0,0,0)
         data.Label = label
+
+        local weaponLabel = DrawingLibrary.new("Text")
+        weaponLabel.Visible = false; weaponLabel.Size = 13; weaponLabel.Font = 2
+        weaponLabel.Center = true; weaponLabel.Outline = true; weaponLabel.OutlineColor = Color3.new(0,0,0)
+        data.WeaponLabel = weaponLabel
 
         local hpBg = DrawingLibrary.new("Square")
         hpBg.Visible = false; hpBg.Color = Color3.new(0,0,0); hpBg.Transparency = 0.6; hpBg.Filled = true
@@ -4749,7 +5083,9 @@ local function destroyESPData(character)
     if not data then return end
     pcall(function()
         if data.Box then data.Box:Remove() end
+        if data.CornerLines then for _, l in next, data.CornerLines do l:Remove() end end
         if data.Label then data.Label:Remove() end
+        if data.WeaponLabel then data.WeaponLabel:Remove() end
         if data.HealthBarBg then data.HealthBarBg:Remove() end
         if data.HealthBarFill then data.HealthBarFill:Remove() end
         if data.Tracer then data.Tracer:Remove() end
@@ -4764,7 +5100,9 @@ local function hideESP(data)
     if not data then return end
     pcall(function()
         if data.Box then data.Box.Visible = false end
+        if data.CornerLines then for _, l in next, data.CornerLines do l.Visible = false end end
         if data.Label then data.Label.Visible = false end
+        if data.WeaponLabel then data.WeaponLabel.Visible = false end
         if data.HealthBarBg then data.HealthBarBg.Visible = false end
         if data.HealthBarFill then data.HealthBarFill.Visible = false end
         if data.Tracer then data.Tracer.Visible = false end
@@ -4772,6 +5110,34 @@ local function hideESP(data)
         if data.Bones then for _, b in next, data.Bones do b.Visible = false end end
         if data.Highlight then data.Highlight.Enabled = false end
     end)
+end
+
+local function setCornerBox(lines, left, topY, right, bottomY, color)
+    if not lines then return end
+    local w = right - left
+    local h = bottomY - topY
+    local len = math.clamp(math.min(w, h) * 0.25, 4, 14)
+
+    local corners = {
+        {Vector2.new(left, topY), Vector2.new(left + len, topY)},
+        {Vector2.new(left, topY), Vector2.new(left, topY + len)},
+        {Vector2.new(right, topY), Vector2.new(right - len, topY)},
+        {Vector2.new(right, topY), Vector2.new(right, topY + len)},
+        {Vector2.new(left, bottomY), Vector2.new(left + len, bottomY)},
+        {Vector2.new(left, bottomY), Vector2.new(left, bottomY - len)},
+        {Vector2.new(right, bottomY), Vector2.new(right - len, bottomY)},
+        {Vector2.new(right, bottomY), Vector2.new(right, bottomY - len)},
+    }
+
+    for i = 1, 8 do
+        local line = lines[i]
+        if line then
+            line.From = corners[i][1]
+            line.To = corners[i][2]
+            line.Color = color
+            line.Visible = true
+        end
+    end
 end
 
 local function updateESPForCharacter(character)
@@ -4825,14 +5191,25 @@ local function updateESPForCharacter(character)
     if wantESP then
         
         if SETTINGS.ESP.Boxes then
-            data.Box.PointA = Vector2.new(left, topY)
-            data.Box.PointB = Vector2.new(right, topY)
-            data.Box.PointC = Vector2.new(right, bottomY)
-            data.Box.PointD = Vector2.new(left, bottomY)
-            data.Box.Color = displayColor
-            data.Box.Visible = true
+            if SETTINGS.ESP.BoxStyle == "Corner" and data.CornerLines then
+                if data.Box then data.Box.Visible = false end
+                setCornerBox(data.CornerLines, left, topY, right, bottomY, displayColor)
+            else
+                if data.CornerLines then
+                    for _, l in next, data.CornerLines do l.Visible = false end
+                end
+                data.Box.PointA = Vector2.new(left, topY)
+                data.Box.PointB = Vector2.new(right, topY)
+                data.Box.PointC = Vector2.new(right, bottomY)
+                data.Box.PointD = Vector2.new(left, bottomY)
+                data.Box.Color = displayColor
+                data.Box.Visible = true
+            end
         else
-            data.Box.Visible = false
+            if data.Box then data.Box.Visible = false end
+            if data.CornerLines then
+                for _, l in next, data.CornerLines do l.Visible = false end
+            end
         end
 
         
@@ -4840,6 +5217,9 @@ local function updateESPForCharacter(character)
             local txt = character.Name
             local player = Players:GetPlayerFromCharacter(character)
             if player then txt = player.DisplayName or player.Name end
+            if isPriorityCharacter(character) then
+                txt = "[P] " .. txt
+            end
             
             if SETTINGS.ESP.Distance then
                 txt = string.format("%s [%dm]", txt, math.floor(dist))
@@ -4851,6 +5231,22 @@ local function updateESPForCharacter(character)
             data.Label.Visible = true
         else
             data.Label.Visible = false
+        end
+
+        if data.WeaponLabel then
+            if SETTINGS.ESP.Weapon then
+                local weaponName = getCharacterWeaponName(character)
+                if weaponName then
+                    data.WeaponLabel.Text = weaponName
+                    data.WeaponLabel.Position = Vector2.new((left + right) / 2, bottomY + 2)
+                    data.WeaponLabel.Color = displayColor
+                    data.WeaponLabel.Visible = true
+                else
+                    data.WeaponLabel.Visible = false
+                end
+            else
+                data.WeaponLabel.Visible = false
+            end
         end
 
         
@@ -4908,7 +5304,9 @@ local function updateESPForCharacter(character)
         end
     else
         if data.Box then data.Box.Visible = false end
+        if data.CornerLines then for _, l in next, data.CornerLines do l.Visible = false end end
         if data.Label then data.Label.Visible = false end
+        if data.WeaponLabel then data.WeaponLabel.Visible = false end
         if data.HealthBarBg then data.HealthBarBg.Visible = false end
         if data.HealthBarFill then data.HealthBarFill.Visible = false end
         if data.Tracer then data.Tracer.Visible = false end
@@ -4979,7 +5377,7 @@ local function updateAllESP()
 end
 
 local Window = Library:Window({
-    Name = "PukHook",
+    Name = "PookHook",
     Bind = Enum.KeyCode.RightAlt,
     Visible = true,
     HasTabs = true,
@@ -4987,13 +5385,16 @@ local Window = Library:Window({
 
 local TabAimbot = Window:Tab({ Name = "Aimbot" })
 
-local CamAimSection = TabAimbot:Section({ Name = "Camera Aimbot", Side = "Left", Size = 130 })
+local CamAimSection = TabAimbot:Section({ Name = "Camera Aimbot", Side = "Left", Size = 160 })
 CamAimSection:Toggle({ Name = "Enabled", Default = SETTINGS.Aimbot.Enabled, Callback = function(v) SETTINGS.Aimbot.Enabled = v end })
 CamAimSection:Keybind({ Name = "Aim Key", Default = SETTINGS.Aimbot.AimKey, UseKey = true, Mode = "Always", Callback = function(v) if typeof(v) == "EnumItem" then SETTINGS.Aimbot.AimKey = v end end })
 CamAimSection:Slider({ Name = "Smoothness", Default = SETTINGS.Aimbot.Smoothness, Min = 1, Max = 10, Callback = function(v) SETTINGS.Aimbot.Smoothness = v end })
+CamAimSection:Toggle({ Name = "Sticky Aim", Default = SETTINGS.Aimbot.Sticky, Callback = function(v) SETTINGS.Aimbot.Sticky = v end })
 
-local CamTargetSection = TabAimbot:Section({ Name = "Camera Targeting", Side = "Left", Size = 280 })
-CamTargetSection:Dropdown({ Name = "Target Part", Options = {"Head", "HumanoidRootPart"}, Default = SETTINGS.Aimbot.TargetPart, Callback = function(v) SETTINGS.Aimbot.TargetPart = v end })
+local CamTargetSection = TabAimbot:Section({ Name = "Camera Targeting", Side = "Left", Size = 320 })
+CamTargetSection:Dropdown({ Name = "Target Part", Options = {"Head", "HumanoidRootPart", "UpperTorso", "Closest"}, Default = SETTINGS.Aimbot.TargetPart, Callback = function(v) SETTINGS.Aimbot.TargetPart = v end })
+CamTargetSection:Dropdown({ Name = "Priority", Options = {"Crosshair", "Distance", "Lowest HP"}, Default = SETTINGS.Aimbot.Priority, Callback = function(v) SETTINGS.Aimbot.Priority = v end })
+CamTargetSection:Slider({ Name = "Prediction", Default = SETTINGS.Aimbot.Prediction, Min = 0, Max = 100, Suffix = "%", Callback = function(v) SETTINGS.Aimbot.Prediction = v end })
 CamTargetSection:Toggle({ Name = "Team Check", Default = SETTINGS.Aimbot.TeamCheck, Callback = function(v) SETTINGS.Aimbot.TeamCheck = v end })
 CamTargetSection:Toggle({ Name = "Wall Check", Default = SETTINGS.Aimbot.WallCheck, Callback = function(v) SETTINGS.Aimbot.WallCheck = v end })
 CamTargetSection:Slider({ Name = "Max Distance", Default = SETTINGS.Aimbot.MaxDistance, Min = 100, Max = 5000, Callback = function(v) SETTINGS.Aimbot.MaxDistance = v end })
@@ -5003,7 +5404,8 @@ CamTargetSection:Slider({ Name = "Fill Transparency", Default = math.floor(SETTI
 CamTargetSection:Slider({ Name = "FOV", Default = SETTINGS.Aimbot.FOV, Min = 10, Max = 1000, Callback = function(v) SETTINGS.Aimbot.FOV = v end })
 CamTargetSection:Colorpicker({ Name = "FOV Color", Default = SETTINGS.Aimbot.FOVColor, Callback = function(c) SETTINGS.Aimbot.FOVColor = c end })
 
-local SASection = TabAimbot:Section({ Name = "Silent Aim (Experimental)", Side = "Right", Size = 360 })
+local SASection = TabAimbot:Section({ Name = "Silent Aim", Side = "Right", Size = 360 })
+SASection:Label({ Name = "Hook: " .. silentHookStatus })
 SASection:Toggle({ Name = "Enabled", Default = SETTINGS.SilentAim.Enabled, Callback = function(v) SETTINGS.SilentAim.Enabled = v end })
 SASection:Dropdown({ Name = "Target Part", Options = {"Head", "HumanoidRootPart"}, Default = SETTINGS.SilentAim.TargetPart, Callback = function(v) SETTINGS.SilentAim.TargetPart = v end })
 SASection:Toggle({ Name = "Team Check", Default = SETTINGS.SilentAim.TeamCheck, Callback = function(v) SETTINGS.SilentAim.TeamCheck = v end })
@@ -5302,16 +5704,18 @@ end
 
 
 local TabVisuals = Window:Tab({ Name = "Visuals" })
-local VisualsCategory = TabVisuals:Section({ Name = "Category", Side = "Left", Size = 90 })
+local VisualsCategory = TabVisuals:Section({ Name = "Category", Side = "Left", Size = 120 })
 
-local ESPSection = TabVisuals:Section({ Name = "ESP", Side = "Left", Size = 310 })
+local ESPSection = TabVisuals:Section({ Name = "ESP", Side = "Left", Size = 360 })
 ESPSection:Toggle({ Name = "Enabled", Default = SETTINGS.ESP.Enabled, Callback = function(v)
     SETTINGS.ESP.Enabled = v
     if not v then for char, data in next, esp_data do hideESP(data) end end
 end })
 ESPSection:Toggle({ Name = "Boxes", Default = SETTINGS.ESP.Boxes, Callback = function(v) SETTINGS.ESP.Boxes = v end })
+ESPSection:Dropdown({ Name = "Box Style", Options = {"Full", "Corner"}, Default = SETTINGS.ESP.BoxStyle, Callback = function(v) SETTINGS.ESP.BoxStyle = v end })
 ESPSection:Toggle({ Name = "Names", Default = SETTINGS.ESP.Names, Callback = function(v) SETTINGS.ESP.Names = v end })
 ESPSection:Toggle({ Name = "Distance", Default = SETTINGS.ESP.Distance, Callback = function(v) SETTINGS.ESP.Distance = v end })
+ESPSection:Toggle({ Name = "Weapon", Default = SETTINGS.ESP.Weapon, Callback = function(v) SETTINGS.ESP.Weapon = v end })
 ESPSection:Toggle({ Name = "Health Bar", Default = SETTINGS.ESP.HealthBar, Callback = function(v) SETTINGS.ESP.HealthBar = v end })
 ESPSection:Toggle({ Name = "Tracers", Default = SETTINGS.ESP.Tracers, Callback = function(v) SETTINGS.ESP.Tracers = v end })
 ESPSection:Toggle({ Name = "Snaplines", Default = SETTINGS.ESP.Snaplines, Callback = function(v) SETTINGS.ESP.Snaplines = v end })
@@ -5319,6 +5723,21 @@ ESPSection:Slider({ Name = "Max Distance", Default = SETTINGS.ESP.MaxDistance, M
 ESPSection:Toggle({ Name = "Team Check", Default = SETTINGS.ESP.TeamCheck, Callback = function(v) SETTINGS.ESP.TeamCheck = v end })
 ESPSection:Colorpicker({ Name = "Enemy Color", Default = SETTINGS.ESP.EnemyColor, Callback = function(c) SETTINGS.ESP.EnemyColor = c end })
 ESPSection:Colorpicker({ Name = "Friendly Color", Default = SETTINGS.ESP.FriendlyColor, Callback = function(c) SETTINGS.ESP.FriendlyColor = c end })
+
+local HUDSection = TabVisuals:Section({ Name = "HUD", Side = "Left", Size = 340 })
+HUDSection:Toggle({ Name = "Watermark", Default = SETTINGS.HUD.Watermark, Callback = function(v) SETTINGS.HUD.Watermark = v end })
+HUDSection:Toggle({ Name = "Keybind List", Default = SETTINGS.HUD.KeybindList, Callback = function(v) SETTINGS.HUD.KeybindList = v end })
+HUDSection:Toggle({ Name = "Crosshair", Default = SETTINGS.HUD.Crosshair, Callback = function(v) SETTINGS.HUD.Crosshair = v end })
+HUDSection:Slider({ Name = "Crosshair Size", Default = SETTINGS.HUD.CrosshairSize, Min = 2, Max = 30, Callback = function(v) SETTINGS.HUD.CrosshairSize = v end })
+HUDSection:Slider({ Name = "Crosshair Gap", Default = SETTINGS.HUD.CrosshairGap, Min = 0, Max = 20, Callback = function(v) SETTINGS.HUD.CrosshairGap = v end })
+HUDSection:Slider({ Name = "Crosshair Thickness", Default = SETTINGS.HUD.CrosshairThickness, Min = 1, Max = 4, Callback = function(v) SETTINGS.HUD.CrosshairThickness = v end })
+HUDSection:Colorpicker({ Name = "Crosshair Color", Default = SETTINGS.HUD.CrosshairColor, Callback = function(c) SETTINGS.HUD.CrosshairColor = c end })
+HUDSection:Toggle({ Name = "Target Indicator", Default = SETTINGS.HUD.TargetIndicator, Callback = function(v) SETTINGS.HUD.TargetIndicator = v end })
+HUDSection:Colorpicker({ Name = "Target Color", Default = SETTINGS.HUD.TargetIndicatorColor, Callback = function(c) SETTINGS.HUD.TargetIndicatorColor = c end })
+HUDSection:Toggle({ Name = "Offscreen Arrows", Default = SETTINGS.HUD.OffscreenArrows, Callback = function(v) SETTINGS.HUD.OffscreenArrows = v end })
+HUDSection:Slider({ Name = "Arrow Size", Default = SETTINGS.HUD.ArrowSize, Min = 6, Max = 30, Callback = function(v) SETTINGS.HUD.ArrowSize = v end })
+HUDSection:Slider({ Name = "Arrow Radius", Default = SETTINGS.HUD.ArrowRadius, Min = 40, Max = 300, Callback = function(v) SETTINGS.HUD.ArrowRadius = v end })
+HUDSection:Colorpicker({ Name = "Arrow Color", Default = SETTINGS.HUD.ArrowColor, Callback = function(c) SETTINGS.HUD.ArrowColor = c end })
 
 local ChamsSection = TabVisuals:Section({ Name = "Chams", Side = "Right", Size = 220 })
 ChamsSection:Toggle({ Name = "Enabled", Default = SETTINGS.Chams.Enabled, Callback = function(v)
@@ -5460,16 +5879,12 @@ SkySection:Colorpicker({ Name = "Weather Color", Default = Color3.fromRGB(255,25
 local TabMisc = Window:Tab({ Name = "Misc" })
 
 local unlockStatus = "Not Applied"
-local UnlockSection = TabMisc:Section({ Name = "Unlock All", Side = "Left", Size = 60 })
+local UnlockSection = TabMisc:Section({ Name = "Unlock All", Side = "Left", Size = 80 })
 
 UnlockSection:Button({ Name = "Unlock Inventory", Callback = function()
     local ok, msg = unlockAllSkins()
-    unlockStatus = msg
-
-    if ok then
-
-
-    end
+    unlockStatus = tostring(msg)
+    Library:Notification(unlockStatus, 3)
 end })
 
 local BHopSection = TabMisc:Section({ Name = "BHop", Side = "Left", Size = 200 })
@@ -5719,35 +6134,38 @@ FPSSection:Toggle({ Name = "Remove Textures", Default = false, Callback = functi
     end
 end })
 
-local isPlayersActive = true
-local function updateVisualsTabs()
-    if ESPSection and ESPSection.Elements and ESPSection.Elements.SectionContent then
-        ESPSection.Elements.SectionContent.Parent.Parent.Visible = isPlayersActive
-    end
-    if ChamsSection and ChamsSection.Elements and ChamsSection.Elements.SectionContent then
-        ChamsSection.Elements.SectionContent.Parent.Parent.Visible = isPlayersActive
-    end
-    if SkelSection and SkelSection.Elements and SkelSection.Elements.SectionContent then
-        SkelSection.Elements.SectionContent.Parent.Parent.Visible = isPlayersActive
-    end
-    if WorldSection and WorldSection.Elements and WorldSection.Elements.SectionContent then
-        WorldSection.Elements.SectionContent.Parent.Parent.Visible = not isPlayersActive
-    end
-    if SkySection and SkySection.Elements and SkySection.Elements.SectionContent then
-        SkySection.Elements.SectionContent.Parent.Parent.Visible = not isPlayersActive
-    end
-    if FPSSection and FPSSection.Elements and FPSSection.Elements.SectionContent then
-        FPSSection.Elements.SectionContent.Parent.Parent.Visible = not isPlayersActive
+local visualsCategoryMode = "Players"
+local function setSectionVisible(section, visible)
+    if section and section.Elements and section.Elements.SectionContent then
+        section.Elements.SectionContent.Parent.Parent.Visible = visible
     end
 end
 
+local function updateVisualsTabs()
+    local players = visualsCategoryMode == "Players"
+    local world = visualsCategoryMode == "World"
+    local hud = visualsCategoryMode == "HUD"
+    setSectionVisible(ESPSection, players)
+    setSectionVisible(ChamsSection, players)
+    setSectionVisible(SkelSection, players)
+    setSectionVisible(WorldSection, world)
+    setSectionVisible(SkySection, world)
+    setSectionVisible(FPSSection, world)
+    setSectionVisible(HUDSection, hud)
+end
+
 VisualsCategory:Button({ Name = "Players", Callback = function()
-    isPlayersActive = true
+    visualsCategoryMode = "Players"
     updateVisualsTabs()
 end })
 
 VisualsCategory:Button({ Name = "World", Callback = function()
-    isPlayersActive = false
+    visualsCategoryMode = "World"
+    updateVisualsTabs()
+end })
+
+VisualsCategory:Button({ Name = "HUD", Callback = function()
+    visualsCategoryMode = "HUD"
     updateVisualsTabs()
 end })
 
@@ -5917,19 +6335,17 @@ RunService.RenderStepped:Connect(function(dt)
         Lighting.FogColor = SETTINGS.World.FogColor
     end
 
-    silent_target, silent_part = getClosestTarget(SETTINGS.SilentAim)
+    silent_target, silent_part = getClosestTarget(SETTINGS.SilentAim, stickySilentSlot)
+    local camTarget, camPart = getClosestTarget(SETTINGS.Aimbot, stickyAimSlot)
 
-    
-    local camTarget, camPart = getClosestTarget(SETTINGS.Aimbot)
-    
     if SETTINGS.Aimbot.Enabled then
-        if UserInputService:IsMouseButtonPressed(SETTINGS.Aimbot.AimKey) and camTarget and camPart then
+        if isAimKeyDown(SETTINGS.Aimbot.AimKey) and camTarget and camPart then
             local camera = Workspace.CurrentCamera
             if camera then
-                local targetPosition = camPart.Position
+                local targetPosition = getPredictedPosition(camPart, SETTINGS.Aimbot.Prediction) or camPart.Position
                 local currentCameraPosition = camera.CFrame.Position
                 local targetCFrame = CFrame.new(currentCameraPosition, targetPosition)
-                
+
                 if SETTINGS.Aimbot.Smoothness > 1 then
                     camera.CFrame = camera.CFrame:Lerp(targetCFrame, 1 / SETTINGS.Aimbot.Smoothness)
                 else
@@ -5944,13 +6360,25 @@ RunService.RenderStepped:Connect(function(dt)
     end
 
     local mp = UserInputService:GetMouseLocation()
+    local camera = Workspace.CurrentCamera
+    local vs = camera and camera.ViewportSize or Vector2.new(1920, 1080)
+    local center = Vector2.new(vs.X / 2, vs.Y / 2)
+
+    fpsFrameCount = fpsFrameCount + 1
+    local now = tick()
+    if now - fpsLastTime >= 1 then
+        currentFps = fpsFrameCount
+        fpsFrameCount = 0
+        fpsLastTime = now
+    end
+
     if AimbotFOVCircle and AimbotFOVFill then
         if SETTINGS.Aimbot.Enabled and SETTINGS.Aimbot.ShowFOV then
             AimbotFOVCircle.Position = mp
             AimbotFOVCircle.Radius = SETTINGS.Aimbot.FOV
             AimbotFOVCircle.Color = SETTINGS.Aimbot.FOVColor
             AimbotFOVCircle.Visible = true
-            
+
             if SETTINGS.Aimbot.FillFOV then
                 AimbotFOVFill.Position = mp
                 AimbotFOVFill.Radius = SETTINGS.Aimbot.FOV
@@ -5965,14 +6393,14 @@ RunService.RenderStepped:Connect(function(dt)
             AimbotFOVFill.Visible = false
         end
     end
-    
+
     if SilentAimFOVCircle and SilentAimFOVFill then
         if SETTINGS.SilentAim.Enabled and SETTINGS.SilentAim.ShowFOV then
             SilentAimFOVCircle.Position = mp
             SilentAimFOVCircle.Radius = SETTINGS.SilentAim.FOV
             SilentAimFOVCircle.Color = SETTINGS.SilentAim.FOVColor
             SilentAimFOVCircle.Visible = true
-            
+
             if SETTINGS.SilentAim.FillFOV then
                 SilentAimFOVFill.Position = mp
                 SilentAimFOVFill.Radius = SETTINGS.SilentAim.FOV
@@ -5985,6 +6413,188 @@ RunService.RenderStepped:Connect(function(dt)
         else
             SilentAimFOVCircle.Visible = false
             SilentAimFOVFill.Visible = false
+        end
+    end
+
+    if CrosshairLines and #CrosshairLines > 0 then
+        if SETTINGS.HUD.Crosshair then
+            local size = SETTINGS.HUD.CrosshairSize
+            local gap = SETTINGS.HUD.CrosshairGap
+            local thick = SETTINGS.HUD.CrosshairThickness
+            local color = SETTINGS.HUD.CrosshairColor
+            local segments = {
+                {Vector2.new(center.X - gap - size, center.Y), Vector2.new(center.X - gap, center.Y)},
+                {Vector2.new(center.X + gap, center.Y), Vector2.new(center.X + gap + size, center.Y)},
+                {Vector2.new(center.X, center.Y - gap - size), Vector2.new(center.X, center.Y - gap)},
+                {Vector2.new(center.X, center.Y + gap), Vector2.new(center.X, center.Y + gap + size)},
+            }
+            for i = 1, 4 do
+                local line = CrosshairLines[i]
+                line.From = segments[i][1]
+                line.To = segments[i][2]
+                line.Color = color
+                line.Thickness = thick
+                line.Visible = true
+            end
+        else
+            for i = 1, 4 do
+                CrosshairLines[i].Visible = false
+            end
+        end
+    end
+
+    if Watermark.Brand and Watermark.Info then
+        if SETTINGS.HUD.Watermark then
+            local ping = 0
+            pcall(function()
+                ping = math.floor(LocalPlayer:GetNetworkPing() * 1000)
+            end)
+
+            local accent = Library.Accent or Color3.fromRGB(160, 80, 255)
+            local padX, padY = 10, 6
+            local posX, posY = 14, 10
+            local barH = 2
+
+            Watermark.Brand.Text = "pookhook"
+            Watermark.Brand.Color = accent
+            Watermark.Info.Text = string.format("  ·  %d fps  ·  %dms  ·  %s", currentFps, ping, LocalPlayer.Name)
+            Watermark.Info.Color = Color3.fromRGB(205, 205, 214)
+
+            local brandW = estimateTextWidth(Watermark.Brand)
+            local infoW = estimateTextWidth(Watermark.Info)
+            local textH = math.max(Watermark.Brand.Size or 13, Watermark.Info.Size or 13)
+            local boxW = padX * 2 + brandW + infoW
+            local boxH = padY * 2 + textH + 2
+
+            if Watermark.Bg then
+                Watermark.Bg.Position = Vector2.new(posX, posY)
+                Watermark.Bg.Size = Vector2.new(boxW, boxH)
+                Watermark.Bg.Color = Color3.fromRGB(16, 16, 20)
+                Watermark.Bg.Transparency = 0.12
+            end
+            if Watermark.Accent then
+                Watermark.Accent.Position = Vector2.new(posX, posY)
+                Watermark.Accent.Size = Vector2.new(boxW, barH)
+                Watermark.Accent.Color = accent
+                Watermark.Accent.Transparency = 0
+            end
+            if Watermark.Border then
+                Watermark.Border.Position = Vector2.new(posX, posY)
+                Watermark.Border.Size = Vector2.new(boxW, boxH)
+                Watermark.Border.Color = Color3.fromRGB(
+                    math.floor(36 + accent.R * 70),
+                    math.floor(36 + accent.G * 45),
+                    math.floor(42 + accent.B * 80)
+                )
+                Watermark.Border.Transparency = 0.4
+            end
+
+            local textY = posY + padY + 1
+            Watermark.Brand.Position = Vector2.new(posX + padX, textY)
+            Watermark.Info.Position = Vector2.new(posX + padX + brandW, textY)
+            setWatermarkVisible(true)
+        else
+            setWatermarkVisible(false)
+        end
+    end
+
+    if KeybindText then
+        if SETTINGS.HUD.KeybindList then
+            local lines = {"Keybinds"}
+            if SETTINGS.Aimbot.Enabled then
+                table.insert(lines, "Aimbot [" .. (Library.Keys[SETTINGS.Aimbot.AimKey] or tostring(SETTINGS.Aimbot.AimKey):gsub("Enum%.%w+%.", "")) .. "]")
+            end
+            if SETTINGS.SilentAim.Enabled then
+                table.insert(lines, "Silent Aim")
+            end
+            if bhopEnabled then
+                table.insert(lines, "BHop [" .. (Library.Keys[bhopKey] or "Space") .. "]")
+            end
+            if pixelsurfEnabled then
+                table.insert(lines, "Pixelsurf [" .. (Library.Keys[pixelsurfKey] or "T") .. "]")
+            end
+            if airstuckEnabled then
+                table.insert(lines, "Airstuck [" .. (Library.Keys[airstuckKey] or "G") .. "]")
+            end
+            if edgebugEnabled then
+                table.insert(lines, "Edgebug [" .. (Library.Keys[edgebugKey] or "E") .. "]")
+            end
+            KeybindText.Text = table.concat(lines, "\n")
+            KeybindText.Position = Vector2.new(vs.X - 160, vs.Y * 0.35)
+            KeybindText.Visible = true
+        else
+            KeybindText.Visible = false
+        end
+    end
+
+    if TargetIndicatorDot then
+        local tipPart = silent_part or camPart
+        if SETTINGS.HUD.TargetIndicator and tipPart and tipPart.Parent and camera then
+            local aimPos = getPredictedPosition(tipPart, SETTINGS.SilentAim.Enabled and SETTINGS.SilentAim.Prediction or SETTINGS.Aimbot.Prediction) or tipPart.Position
+            local ok, sp, onScreen = pcall(function()
+                return camera:WorldToViewportPoint(aimPos)
+            end)
+            if ok and onScreen then
+                TargetIndicatorDot.Position = Vector2.new(sp.X, sp.Y)
+                TargetIndicatorDot.Color = SETTINGS.HUD.TargetIndicatorColor
+                TargetIndicatorDot.Visible = true
+            else
+                TargetIndicatorDot.Visible = false
+            end
+        else
+            TargetIndicatorDot.Visible = false
+        end
+    end
+
+    if OffscreenArrows then
+        local arrowIndex = 0
+        if SETTINGS.HUD.OffscreenArrows and camera then
+            for _, character in next, getAllEntities() do
+                if character ~= LocalPlayer.Character and isEnemy(character, SETTINGS.ESP.TeamCheck) then
+                    local hum = character:FindFirstChildOfClass("Humanoid")
+                    local hp = hum and hum.Health or character:GetAttribute("Health") or 100
+                    if hp > 0 then
+                        local root = character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("Head")
+                        if root then
+                            local ok, sp, onScreen = pcall(function()
+                                return camera:WorldToViewportPoint(root.Position)
+                            end)
+                            if ok and (not onScreen or sp.Z < 0) then
+                                local nextIndex = arrowIndex + 1
+                                local tri = OffscreenArrows[nextIndex]
+                                if not tri then break end
+                                arrowIndex = nextIndex
+                                local dir = Vector2.new(sp.X - center.X, sp.Y - center.Y)
+                                if sp.Z < 0 then
+                                    dir = -dir
+                                end
+                                if dir.Magnitude < 1 then
+                                    dir = Vector2.new(0, -1)
+                                else
+                                    dir = dir.Unit
+                                end
+                                local pos = center + dir * SETTINGS.HUD.ArrowRadius
+                                local size = SETTINGS.HUD.ArrowSize
+                                local ang = math.atan2(dir.Y, dir.X)
+                                local tip = pos + dir * size
+                                local left = pos + Vector2.new(math.cos(ang + 2.4), math.sin(ang + 2.4)) * (size * 0.75)
+                                local right = pos + Vector2.new(math.cos(ang - 2.4), math.sin(ang - 2.4)) * (size * 0.75)
+                                tri.PointA = tip
+                                tri.PointB = left
+                                tri.PointC = right
+                                tri.Color = SETTINGS.HUD.ArrowColor
+                                tri.Visible = true
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        for i = arrowIndex + 1, MAX_OFFSCREEN_ARROWS do
+            local tri = OffscreenArrows[i]
+            if tri then
+                tri.Visible = false
+            end
         end
     end
 end)
